@@ -1,0 +1,16 @@
+# Hanko — re-draw the Moozy symbol on the boot splash after Omarchy updates it.
+# Installed by `hanko boot on` to /etc/pacman.d/hooks/89-hanko-boot.hook.
+# Named 89 so it runs before 91-omarchy-initcpio-rebuild.hook, which sees the
+# changed splash file and rebuilds the boot images with it.
+# Remove with `hanko boot off`.
+
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/share/omarchy/default/splash/ui/Logo.qml
+
+[Action]
+Description = Hanko: re-applying the Moozy symbol on the boot splash...
+When = PostTransaction
+Exec = /usr/local/lib/hanko/logo-patch.sh apply

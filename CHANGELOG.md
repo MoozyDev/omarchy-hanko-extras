@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.1 — 2026-12-13
+- Écran de démarrage sous Omarchy 4.6 (`hanko boot on`) : Omarchy a remplacé Plymouth par son propre écran, qui ne prend plus de logo en image (`omarchy-plymouth-set` n'existe plus, `hanko boot on` échouait). Les couleurs de la variante (fond, texte et logo noirs, erreurs crème) sont écrites par la commande d'Omarchy prévue pour ça, et réécrites après chaque changement de thème par un hook `theme-set` (`50-hanko-boot`). Le symbole Moozy est dessiné en vecteur à la place du logo Omarchy (`boot/logo-patch.sh`) ; un hook pacman (`89-hanko-boot.hook`) le remet après chaque mise à jour d'Omarchy, avant qu'Omarchy reconstruise l'image de démarrage. `hanko boot off` remet l'écran d'Omarchy ; `hanko doctor` affiche l'état.
+
 ## 1.3.0 — 2026-12-13
 - Compatibilité Omarchy 4.6 : après la mise à jour, la barre Hanko ne se chargeait plus (« ScreenMoveRemap is not a type ») et le shell retombait sur la barre d'Omarchy, sans survol ni icônes Hanko. `hanko bar on` / `hanko menu on` (et donc `hanko update`) refont maintenant la copie de la barre et du menu dès qu'elle ne correspond plus à la version d'Omarchy installée ; l'ancienne copie est gardée dans `~/.local/share/hanko/old-clones/`. `hanko doctor` signale une copie périmée.
 - Barre qui grandit au survol sous Omarchy 4.6 : la fenêtre de la barre y fait exactement la hauteur de la bande, la bande n'avait plus de place pour grandir. La fenêtre reçoit 18 px transparents côté fenêtres ; la zone réservée reste de 32 px et un masque de clic qui suit la bande laisse passer les clics vers les fenêtres en dessous.

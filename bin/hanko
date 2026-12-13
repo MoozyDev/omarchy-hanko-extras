@@ -608,31 +608,46 @@ cmd_icons() {
 }
 
 # ───────────────────────────────────────────────────────────────── boot unlock
-# The disk-unlock screen (Plymouth) and the login screen, via Omarchy's own
-# `omarchy plymouth set`. Colours come from the variant's boot/plymouth.md.
+# The disk-unlock screen and the login screen (Omarchy 4.6+): the variant's
+# colors from its boot/plymouth.md, written again after each theme change by a
+# theme-set hook, and the Moozy symbol in place of the Omarchy logo, kept by a
+# pacman hook (sudo once) and built into the boot images.
+BOOT_HOOK="$CONFIG/omarchy/hooks/theme-set.d/50-hanko-boot"
+
 cmd_boot() {
-  local action="${1:-on}" variant theme_dir md bg fg logo
-  variant=$(current_variant)
-  theme_dir="$CONFIG/omarchy/themes/hanko-$variant"
+  local action="${1:-on}" theme
+  theme=$(current_theme)
   case "$action" in
     on)
-      bold "Écran de déverrouillage du disque"
-      md="$theme_dir/boot/plymouth.md"
-      logo="$theme_dir/unlock.png"
-      [[ -f $md && -f $logo ]] || die "thème hanko-$variant incomplet (boot/plymouth.md ou unlock.png absent)"
-      bg=$(grep -m1 '`fond`' "$md" | grep -oE '#[0-9a-fA-F]{6}' | head -1)
-      fg=$(grep -m1 '`noir`' "$md" | grep -oE '#[0-9a-fA-F]{6}' | head -1)
-      [[ -n $bg && -n $fg ]] || die "couleurs introuvables dans $md"
-      info "Fond $bg, texte $fg, logo Moozy — Omarchy demande sudo et reconstruit l'image de démarrage."
-      ask "Appliquer au démarrage (déverrouillage du disque et connexion) ?" || { warn "écran de démarrage inchangé"; return 0; }
-      omarchy-plymouth-set "$bg" "$fg" "$logo"
-      ok "visible au prochain démarrage"
+      bold "Écran de démarrage (déverrouillage du disque et connexion)"
+      need_omarchy
+      command -v omarchy-theme-set-splash-colors >/dev/null 2>&1 || die "Omarchy 4.6 requis (omarchy-theme-set-splash-colors absent)"
+      [[ $theme == hanko-* ]] || die "le thème actif n'est pas un thème Hanko ($theme)"
+      info "Fond et texte de la variante, logo Moozy. sudo est demandé une fois, puis l'image de démarrage est reconstruite (une minute environ)."
+      ask "Appliquer au démarrage ?" || { warn "écran de démarrage inchangé"; return 0; }
+      mkdir -p "$(dirname -- "$BOOT_HOOK")"
+      printf '#!/bin/bash\n# Hanko: boot splash colors after a theme change (hanko boot off removes it).\n[[ -x %q ]] && exec %q "$@"\nexit 0\n' \
+        "$EXTRAS/boot/splash-colors.sh" "$EXTRAS/boot/splash-colors.sh" >"$BOOT_HOOK"
+      chmod +x "$BOOT_HOOK"
+      bash "$EXTRAS/boot/splash-colors.sh" "$theme" || die "couleurs de démarrage refusées"
+      ok "couleurs de démarrage : celles de $theme (gardées à chaque changement de thème)"
+      sudo bash "$EXTRAS/boot/system.sh" install || die "logo de démarrage non installé"
+      ok "logo Moozy au démarrage, remis après chaque mise à jour d'Omarchy — visible au prochain démarrage"
       ;;
     off)
-      omarchy-plymouth-reset
+      rm -f "$BOOT_HOOK"
+      [[ -x /usr/local/lib/hanko/logo-patch.sh ]] && sudo bash "$EXTRAS/boot/system.sh" uninstall
+      # Omarchy writes the theme's own colors when they differ from the current ones.
+      omarchy-theme-set-splash >/dev/null 2>&1 || true
       ok "écran de démarrage Omarchy remis"
       ;;
-    *) die "usage : hanko boot on|off" ;;
+    status)
+      local logo="absent" colors="off"
+      [[ -x /usr/local/lib/hanko/logo-patch.sh ]] && logo=$(/usr/local/lib/hanko/logo-patch.sh status)
+      [[ -f $BOOT_HOOK ]] && colors="on"
+      echo "logo : $logo ; couleurs : $colors"
+      ;;
+    *) die "usage : hanko boot on|off|status" ;;
   esac
 }
 
@@ -907,7 +922,7 @@ cmd_uninstall() {
   [[ -f $HOME/.local/share/icons/$CURSOR_THEME/LICENSE ]] && rm -rf "$HOME/.local/share/icons/$CURSOR_THEME"
   rm -rf "$CONFIG/omarchy/hanko" "$CONFIG/omarchy/lock-skin" "$STATE" "$CONFIG/uwsm/env.d/50-hanko" "$CONFIG/uwsm/env.d/55-hanko-capture" "$CONFIG/uwsm/env.d/60-hanko-cursor"
   ok "polices, curseur et réglages Hanko supprimés"
-  if ask "Remettre aussi l'écran de démarrage d'Omarchy (sudo) ?"; then omarchy-plymouth-reset || true; fi
+  if ask "Remettre aussi l'écran de démarrage d'Omarchy (sudo) ?"; then cmd_boot off || true; fi
   shell_ok && omarchy-restart-shell >/dev/null 2>&1 || true
   rm -f "$HOME/.local/bin/hanko"
   rm -rf "$HANKO_HOME"
@@ -930,6 +945,7 @@ cmd_doctor() {
   echo "  style barre     : $(cmd_barstyle status)"
   echo "  notifs + jauge  : $(cmd_ui status)"
   echo "  écran de veille : $([[ -f $STATE/screensaver-on ]] && echo actif || echo inactif)"
+  echo "  démarrage       : $(cmd_boot status)"
   echo "  verrouillage    : $(cmd_lock status)"
   echo "  shell Omarchy   : $(shell_ok && echo répond || echo 'ne répond pas')"
 }
