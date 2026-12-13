@@ -184,6 +184,39 @@ cmd_extras() {
   ok "logo de veille ASCII, page À propos, fastfetch"
 }
 
+# ───────────────────────────────────────────────────────────────── clones
+# The bar and the menu run from your own copy of Omarchy's plugin. An Omarchy
+# update changes the original, not the copy: the old copy can then stop loading
+# (the shell falls back to Omarchy's bar, without Hanko) or miss new features.
+# clone_stale <source-id> <copy dir> <patch script> <entry file>: true when the
+# copy, with Hanko's patch taken off, no longer matches Omarchy's plugin.
+clone_stale() {
+  local src="${OMARCHY_PATH:-/usr/share/omarchy}/shell/plugins/${1#omarchy.}" dir="$2" patch="$3" entry="$4" tmp
+  [[ -d $src && -d $dir ]] || return 1
+  tmp=$(mktemp -d)
+  cp -r "$dir/." "$tmp/"
+  if [[ -f $tmp/$entry.hanko-orig ]]; then mv -f "$tmp/$entry.hanko-orig" "$tmp/$entry"
+  else bash "$patch" restore "$tmp/$entry" >/dev/null 2>&1 || true
+  fi
+  rm -f "$tmp"/*.hanko-orig "$tmp/manifest.json"
+  local stale=1
+  diff -rq --exclude=manifest.json "$src" "$tmp" >/dev/null 2>&1 && stale=0
+  rm -rf "$tmp"
+  (( stale ))
+}
+
+# Make a fresh copy; the old one is kept in the backup folder.
+reclone() {
+  local id="$1" dir="$2" keep
+  if [[ -d $dir ]]; then
+    keep="$HANKO_HOME/old-clones/$(basename -- "$dir").$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$(dirname -- "$keep")"
+    mv "$dir" "$keep"
+    warn "ancienne copie (version d'Omarchy précédente) gardée dans $keep"
+  fi
+  omarchy-plugin-clone "$id" >/dev/null || die "impossible de copier $id — essaie : omarchy plugin clone $id"
+}
+
 # ───────────────────────────────────────────────────────────────── bar
 bar_file() { echo "$PLUGINS/${USER:-$(id -un)}.bar/Bar.qml"; }
 
@@ -213,9 +246,9 @@ cmd_bar() {
     on)
       bold "Barre qui s'agrandit au survol"
       need_omarchy
-      if [[ ! -f $file ]]; then
+      if [[ ! -f $file ]] || clone_stale omarchy.bar "$(dirname -- "$file")" "$EXTRAS/bar/bar-patch.sh" Bar.qml; then
         shell_ok || die "le shell Omarchy ne répond pas — ouvre une session graphique puis relance."
-        omarchy-plugin-clone omarchy.bar >/dev/null
+        reclone omarchy.bar "$(dirname -- "$file")"
         ok "copie personnelle de la barre Omarchy créée ($(dirname -- "$file"))"
       fi
       omarchy-bar use "${USER:-$(id -un)}.bar" >/dev/null || die "impossible d'activer la barre — essaie : omarchy bar use ${USER:-$(id -un)}.bar"
@@ -255,9 +288,9 @@ cmd_menu() {
     on)
       bold "Menu large et bas (choix B)"
       need_omarchy
-      if [[ ! -f $file ]]; then
+      if [[ ! -f $file ]] || clone_stale omarchy.menu "$(dirname -- "$file")" "$EXTRAS/menu/menu-patch.sh" Menu.qml; then
         shell_ok || die "le shell Omarchy ne répond pas — ouvre une session graphique puis relance."
-        omarchy-plugin-clone omarchy.menu >/dev/null
+        reclone omarchy.menu "$(dirname -- "$file")"
         ok "copie personnelle du menu Omarchy créée ($(dirname -- "$file"))"
         sleep 1
       fi
@@ -885,8 +918,11 @@ cmd_doctor() {
   session_env
   bold "Hanko — état"
   echo "  thème actif     : $(current_theme)"
-  echo "  barre           : $(cmd_bar status)"
-  echo "  menu            : $(cmd_menu status)"
+  local stale_note=" (copie d'une ancienne version d'Omarchy : relance hanko update)"
+  local bar_dir menu_dir
+  bar_dir=$(dirname -- "$(bar_file)"); menu_dir=$(dirname -- "$(menu_file)")
+  echo "  barre           : $(cmd_bar status)$(clone_stale omarchy.bar "$bar_dir" "$EXTRAS/bar/bar-patch.sh" Bar.qml && echo "$stale_note")"
+  echo "  menu            : $(cmd_menu status)$(clone_stale omarchy.menu "$menu_dir" "$EXTRAS/menu/menu-patch.sh" Menu.qml && echo "$stale_note")"
   echo "  widgets bureau  : $(cmd_widgets status)"
   echo "  fonds d'écran   : $(cmd_fonds status)"
   echo "  fenêtres        : $(cmd_looknfeel status)"

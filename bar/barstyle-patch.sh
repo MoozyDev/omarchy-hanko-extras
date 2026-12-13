@@ -63,7 +63,15 @@ apply() {
   once '        required property int index' "$WS" || die "ancre 'required property int index' absente — rien modifié"
   once '  id: root' "$CLOCK" || die "ancre 'id: root' absente dans l'horloge — rien modifié"
   once "$CLOCK_TEXT" "$CLOCK" || die "ligne du texte de l'horloge absente — rien modifié"
-  grep -qxF 'import Quickshell.Io' "$CLOCK" || die "import Quickshell.Io absent de l'horloge — rien modifié"
+  # The flag is read with a FileView (Quickshell.Io) at a path built with
+  # Quickshell.env: Omarchy 4.6 imports neither in the clock, so add them.
+  local clock_io="" add=""
+  grep -qxF 'import Quickshell' "$CLOCK" || add+='print "import Quickshell // " mark; '
+  grep -qxF 'import Quickshell.Io' "$CLOCK" || add+='print "import Quickshell.Io // " mark; '
+  if [[ -n $add ]]; then
+    once 'import QtQuick' "$CLOCK" || die "ancre 'import QtQuick' absente dans l'horloge — rien modifié"
+    clock_io='$0 == "import QtQuick" { print; '"$add"'next }'
+  fi
 
   patch_file "$WS" '
     $0 == "  id: root" { print; print flag; next }
@@ -87,7 +95,7 @@ apply() {
     }
     { print }
   '
-  patch_file "$CLOCK" '
+  patch_file "$CLOCK" "$clock_io"'
     $0 == "  id: root" { print; print flag; next }
     $0 == "    text: root.vertical ? \"\" : root.displayText" {
       print "    text: root.vertical ? \"\" : (root.hankoStyle ? root.displayText.toUpperCase() : root.displayText) // " mark

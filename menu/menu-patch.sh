@@ -20,11 +20,11 @@ FILE="${2:-}"
 die() { echo "hanko-menu: $*" >&2; exit 1; }
 [[ -n $FILE && -f $FILE ]] || die "fichier introuvable : ${FILE:-<vide>}"
 
-# Each pair: the exact original line, then its Hanko version.
-O1='  property int cardWidth: Math.min(root.dmenuActive ? Style.space(root.dmenuWidth) : ((root.activeMenu === "trigger.capture.screenrecord" || root.activeMenu === "appearance.font" || root.activeMenu === "update.kernel") ? Style.space(520) : Style.space(300)), panel.width - Style.gapsOut * 2)'
+# Each pair: the exact original line (Omarchy 4.6), then its Hanko version.
+O1='  property int cardWidth: Math.min(root.dmenuActive ? Style.space(root.dmenuWidth) : (root.wideMenus[root.activeMenu] === true ? Style.space(520) : Style.space(300)), panel.width - Style.gapsOut * 2)'
 N1='  property int cardWidth: Math.min(Math.max(root.dmenuActive ? Style.space(root.dmenuWidth) : Style.space(300), Math.round(panel.width * 0.5)), panel.width - Style.gapsOut * 2) // '"$MARK"
-O2='  property int visibleRowsHeight: root.dmenuActive ? dmenuRowListHeight(layoutSerial, displayModel.count, filterText) : rowListHeight(layoutSerial, displayModel.count, filterText, searchDivider)'
-N2='  property int visibleRowsHeight: Math.min(root.dmenuActive ? dmenuRowListHeight(layoutSerial, displayModel.count, filterText) : rowListHeight(layoutSerial, displayModel.count, filterText, searchDivider), (baseRowHeight + rowSpacing) * 6 + rowPeek) // '"$MARK"
+O2='  property int visibleRowsHeight: root.dmenuActive ? dmenuRowListHeight(layoutSerial, filterText) : rowListHeight(layoutSerial, filterText, searchDivider)'
+N2='  property int visibleRowsHeight: Math.min(root.dmenuActive ? dmenuRowListHeight(layoutSerial, filterText) : rowListHeight(layoutSerial, filterText, searchDivider), (baseRowHeight + rowSpacing) * 6 + rowPeek) // '"$MARK"
 O3='    readonly property int centeredTop: Math.max(Style.gapsOut, Math.round((height - root.cardHeight) / 2))'
 N3='    readonly property int centeredTop: Math.max(Style.gapsOut, Math.round(height * 0.45 - root.cardHeight / 2)) // '"$MARK"
 

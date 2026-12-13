@@ -1,6 +1,11 @@
 # Changelog
 
-## Non publié
+## 1.3.0 — 2026-12-13
+- Compatibilité Omarchy 4.6 : après la mise à jour, la barre Hanko ne se chargeait plus (« ScreenMoveRemap is not a type ») et le shell retombait sur la barre d'Omarchy, sans survol ni icônes Hanko. `hanko bar on` / `hanko menu on` (et donc `hanko update`) refont maintenant la copie de la barre et du menu dès qu'elle ne correspond plus à la version d'Omarchy installée ; l'ancienne copie est gardée dans `~/.local/share/hanko/old-clones/`. `hanko doctor` signale une copie périmée.
+- Barre qui grandit au survol sous Omarchy 4.6 : la fenêtre de la barre y fait exactement la hauteur de la bande, la bande n'avait plus de place pour grandir. La fenêtre reçoit 18 px transparents côté fenêtres ; la zone réservée reste de 32 px et un masque de clic qui suit la bande laisse passer les clics vers les fenêtres en dessous.
+- Un fond par écran (`hanko.background`) reporté sur le plugin de fond d'Omarchy 4.6 (il ne se chargeait plus).
+- Menu large et bas : lignes d'accroche mises à jour pour le menu d'Omarchy 4.6.
+- OSD (jauge de volume / luminosité) et style de barre (horloge en capitales) : Omarchy 4.6 n'importe plus `Quickshell` / `Quickshell.Io` dans ces fichiers ; le patch ajoute l'import manquant (l'OSD ne s'affichait plus du tout).
 - Icônes de barre nettes : dessinées directement en SVG dans leur couleur (bords lissés) au lieu d'un pochoir sans lissage, à leur taille de dessin (16 px au lieu de 12), rastérisées exactement aux pixels qu'elles occupent à l'écran (échelle de l'écran × agrandissement au survol) et calées sur des pixels entiers : nettes comme les glyphes de police, au repos comme au survol. Bloc QML dans `icons/bar-hook/hanko-icon.qml.part`.
 - Barre qui grandit au survol : le contenu grandit aussi (icônes, textes, boutons). Les sections gauche, centre et droite d'une barre horizontale sont agrandies du même rapport que la barre (32 → 50 px, soit ×1,56), chacune depuis son côté ; clics, info-bulles et panneaux suivent. `hanko bar on` remplace l'ancienne version du patch.
 - … sans jamais se chevaucher : la taille est plafonnée à ce qui tient entre la gauche, le centre et la droite (calcul en continu). Si même la taille normale ne tient pas (écran étroit ou vertical, titre de musique long, icônes cachées dépliées), le contenu est réduit (jusqu'à ×0,5) au lieu de déborder.

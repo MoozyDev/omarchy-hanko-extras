@@ -53,7 +53,7 @@ N9='      radius: root.hankoCard ? 0 : Style.cornerRadius // '"$MARK"
 O10='    duration = next.duration'
 N10='    duration = (root.hankoOn && String(rawDuration) === "") ? 1500 : next.duration // '"$MARK"
 # Bumped when the OSD part changes, so `apply` replaces an older version.
-VERSION="hanko-ui-v2"
+VERSION="hanko-ui-v3"
 
 osd_props() {
   # Root properties of the Hanko card (one statement per line: each gets the mark).
@@ -191,7 +191,11 @@ insert() {
   tmp=$(mktemp "${file}.hanko.XXXXXX")
   props=$(mktemp); cardf=$(mktemp)
   osd_props >"$props"; osd_card >"$cardf"
-  awk -v mark="$MARK" -v flag="$(flag_block "$root")" -v osdprops="$props" -v osdcard="$cardf" "$prog" "$file" >"$tmp"
+  # The Hanko lines read a FileView, which lives in Quickshell.Io: add the
+  # import when the file does not have it (Omarchy 4.6 dropped it from Osd.qml).
+  local needio=1
+  grep -qx 'import Quickshell.Io' "$file" && needio=0
+  awk -v mark="$MARK" -v flag="$(flag_block "$root")" -v osdprops="$props" -v osdcard="$cardf" -v needio="$needio" "$prog" "$file" >"$tmp"
   install -m 644 "$tmp" "$file"
   rm -f "$tmp" "$props" "$cardf"
 }
@@ -214,7 +218,7 @@ apply() {
   for l in "$O1" "$O2" "$O3" "$O4" "$O5" "$O6" "$O7" "$O8" "$O9" "$O10"; do once "$l" "$OSD" || die "ligne attendue absente (OSD) — rien modifié : ${l:0:60}…"; done
 
   insert "$TOAST" '
-    $0 == "import Quickshell" { print; print "import Quickshell.Io // " mark; next }
+    $0 == "import Quickshell" { print; if (needio) print "import Quickshell.Io // " mark; next }
     $0 == "  transformOrigin: Item.Top" {
       print
       print flag
@@ -257,7 +261,7 @@ apply() {
   ' card
 
   insert "$OSD" '
-    $0 == "import QtQuick" { print; print "import QtQuick.Effects // " mark; next }
+    $0 == "import QtQuick" { print; print "import QtQuick.Effects // " mark; if (needio) print "import Quickshell.Io // " mark; next }
     $0 == "  id: root" {
       print
       print "  // " mark " '"$VERSION"'"

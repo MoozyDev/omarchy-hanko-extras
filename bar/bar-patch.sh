@@ -8,6 +8,12 @@
 # bar height, and the extra height slides over them while the pointer is on
 # the bar.
 #
+# Since Omarchy 4.6 the bar's surface is exactly the strip, so the strip had
+# no room to grow into. The surface gets <grow-px> more, clear, on the side
+# facing the windows; the reserved zone stays the strip's thickness, and an
+# input mask that follows the strip keeps that clear room from taking clicks
+# meant for the windows below.
+#
 # The content grows with the strip: on a horizontal bar the left, center and
 # right sections are scaled by (thickness + grow) / thickness, each from its own
 # side (left edge, middle, right edge), so icons, text and buttons get bigger
@@ -47,10 +53,16 @@ CSB='    property bool besideRight: false'
 CMS='    CenterSections {'
 CMG='    CenterGestureArea { anchors.fill: parent }'
 FILL='        anchors.fill: parent'
+# The bar's surface (Omarchy 4.6): its size, its input mask, and the check that
+# ends a resize once the surface has its new size.
+W1='    implicitWidth: surfaceVertical ? surfaceThickness : 0'
+W2='    implicitHeight: surfaceVertical ? 0 : surfaceThickness'
+M1='    mask: underFullscreen && !dragActive ? noInputRegion : null'
+S1='          if (span === barWindow.surfaceThickness && barWindow.settleFrames >= 1) {'
 
 apply() {
   if grep -q "$MARK" "$FILE"; then echo "hanko-bar: déjà appliqué"; return 0; fi
-  for l in "$L1" "$L2" "$L3" "$L4" "$HB" "$VB" "$CSB" "$CMS" "$CMG"; do
+  for l in "$L1" "$L2" "$L3" "$L4" "$HB" "$VB" "$CSB" "$CMS" "$CMG" "$W1" "$W2" "$M1" "$S1"; do
     [[ $(grep -cxF -- "$l" "$FILE" || true) == 1 ]] || die "ligne attendue absente (Omarchy a changé la barre) — rien modifié : $l"
   done
   for l in "$SL" "$SC" "$SR"; do
@@ -59,7 +71,8 @@ apply() {
   local tmp; tmp=$(mktemp "${FILE}.hanko.XXXXXX")
   awk -v mark="$MARK" -v grow="$GROW" -v l1="$L1" -v l2="$L2" -v l3="$L3" -v l4="$L4" \
       -v hb="$HB" -v vb="$VB" -v sl="$SL" -v sc="$SC" -v sr="$SR" -v ss="$SS" \
-      -v csb="$CSB" -v cms="$CMS" -v cmg="$CMG" -v fill="$FILL" '
+      -v csb="$CSB" -v cms="$CMS" -v cmg="$CMG" -v fill="$FILL" \
+      -v w1="$W1" -v w2="$W2" -v m1="$M1" -v s1="$S1" '
     function scaled(origin, id) {
       print
       if (id != "") print "          id: " id " // " mark
@@ -125,11 +138,27 @@ apply() {
       print "      x: root.position === \"right\" ? parent.width - barWindow.thickness - hankoGrow : 0 // " mark
       next
     }
+    # The surface: room for the strip to grow into, clicks only on the strip.
+    $0 == w1 {
+      print "    // " mark ": clear room the strip grows into; the reserved zone stays the strip"
+      print "    readonly property int hankoRoom: " grow " // " mark
+      print "    implicitWidth: surfaceVertical ? surfaceThickness + hankoRoom : 0 // " mark
+      win++
+      next
+    }
+    $0 == w2 { print "    implicitHeight: surfaceVertical ? 0 : surfaceThickness + hankoRoom // " mark; win++; next }
+    $0 == m1 {
+      print "    mask: underFullscreen && !dragActive ? noInputRegion : (dragActive ? null : hankoInputRegion) // " mark
+      print "    Region { id: hankoInputRegion; item: barStrip } // " mark
+      win++
+      next
+    }
+    $0 == s1 { print "          if (span === barWindow.surfaceThickness + barWindow.hankoRoom && barWindow.settleFrames >= 1) { // " mark; win++; next }
     $0 == l2 { print "      y: root.position === \"bottom\" ? parent.height - barWindow.thickness - hankoGrow : 0 // " mark; next }
     $0 == l3 { print "      width: root.vertical ? barWindow.thickness + hankoGrow : parent.width // " mark; next }
     $0 == l4 { print "      height: root.vertical ? parent.height : barWindow.thickness + hankoGrow // " mark; next }
     { print }
-    END { if (done < 3 || reach < 4) exit 3 }
+    END { if (done < 3 || reach < 4 || win < 4) exit 3 }
   ' "$FILE" > "$tmp" || { rm -f "$tmp"; die "sections de la barre horizontale introuvables (Omarchy a changé la barre) — rien modifié"; }
   cp -f "$FILE" "$FILE.hanko-orig"
   mv -f "$tmp" "$FILE"
@@ -139,7 +168,8 @@ apply() {
 restore() {
   if ! grep -q "$MARK" "$FILE"; then echo "hanko-bar: déjà d'origine"; return 0; fi
   local tmp; tmp=$(mktemp "${FILE}.hanko.XXXXXX")
-  awk -v mark="$MARK" -v l1="$L1" -v l2="$L2" -v l3="$L3" -v l4="$L4" '
+  awk -v mark="$MARK" -v l1="$L1" -v l2="$L2" -v l3="$L3" -v l4="$L4" \
+      -v w1="$W1" -v w2="$W2" -v m1="$M1" -v s1="$S1" '
     index($0, "// " mark " BEGIN") { skip = 1; next }
     skip && index($0, "// " mark " END") { skip = 0; next }
     skip { next }
@@ -148,6 +178,10 @@ restore() {
       else if ($0 ~ /^      y:/) print l2
       else if ($0 ~ /^      width:/) print l3
       else if ($0 ~ /^      height:/) print l4
+      else if ($0 ~ /^    implicitWidth:/) print w1
+      else if ($0 ~ /^    implicitHeight:/) print w2
+      else if ($0 ~ /^    mask:/) print m1
+      else if ($0 ~ /^          if \(span/) print s1
       next
     }
     { print }
