@@ -145,19 +145,51 @@ Item {
     return isNaN(d) ? 150 : Math.max(0, Math.round(d))
   }
 
-  // Respects "stay awake" and apps that inhibit idle (video players).
+  // IdleMonitor only sees Wayland idle inhibitors. Since Omarchy 4.6, "Stay
+  // awake" is a state file and browsers playing a video inhibit through
+  // org.freedesktop.ScreenSaver, both read by Omarchy's idle service only. So
+  // before showing, ask that service; while it says no, ask again every 15 s
+  // (a video can end while the user is still away).
   IdleMonitor {
+    id: idleMonitor
     enabled: root.primary && root.idleSeconds > 0
     timeout: Math.max(1, root.idleSeconds)
     respectInhibitors: true
-    onIsIdleChanged: if (isIdle) lockCheckThenShow.running = true
-  }
-  Process {
-    id: lockCheckThenShow
-    command: ["omarchy-shell", "lock", "isLocked"]
-    stdout: StdioCollector {
-      onStreamFinished: if (text.trim() !== "true") root.show("")
+    onIsIdleChanged: {
+      root.idleBlocked = false
+      if (isIdle) root.tryShow()
     }
+  }
+  property bool idleBlocked: false
+  function tryShow() {
+    if (root.opened || idleCheckThenShow.running) return
+    idleCheckThenShow.running = true
+  }
+  // Prints Omarchy's idle status (JSON) then "locked=true|false".
+  Process {
+    id: idleCheckThenShow
+    command: ["bash", "-c", "omarchy-shell idle status 2>/dev/null; echo; echo \"locked=$(omarchy-shell lock isLocked 2>/dev/null)\""]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        var lines = text.split("\n")
+        var locked = lines.indexOf("locked=true") !== -1
+        var allowed = true
+        try {
+          var st = JSON.parse(lines[0])
+          allowed = !st.stayAwake && !(st.appInhibitors && st.appInhibitors.length > 0)
+        } catch (e) {
+          // Idle service not answering: keep the screensaver working.
+        }
+        root.idleBlocked = !allowed && !locked
+        if (allowed && !locked && idleMonitor.isIdle) root.show("")
+      }
+    }
+  }
+  Timer {
+    interval: 15000
+    repeat: true
+    running: root.idleBlocked && idleMonitor.isIdle && !root.opened
+    onTriggered: root.tryShow()
   }
 
   IpcHandler {

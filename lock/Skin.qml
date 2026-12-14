@@ -95,8 +95,52 @@ Item {
     "hanko-vert-billard": "#0d6b3e"
   })
   readonly property color fond: fondByTheme[themeName] || accent
-  readonly property string backgroundName: lockView ? String(lockView.backgroundPath).split("/").pop() : ""
+  // One wallpaper per screen (hanko.background): Omarchy's lock only knows the
+  // global background, so read this screen's own choice and draw it here.
+  readonly property string screenName: (Window.window && Window.window.screen) ? Window.window.screen.name : ""
+  property var screenBackgrounds: ({})
+  FileView {
+    path: skin.home + "/.local/state/hanko/backgrounds.json"
+    printErrors: false
+    onLoaded: {
+      try { skin.screenBackgrounds = JSON.parse(text()) || ({}) } catch (e) { skin.screenBackgrounds = ({}) }
+    }
+  }
+  readonly property string globalBackground: lockView ? String(lockView.backgroundPath) : ""
+  readonly property string screenBackground: {
+    var own = screenBackgrounds[screenName]
+    return own ? String(own) : globalBackground
+  }
+  readonly property string backgroundName: screenBackground.split("/").pop()
   readonly property bool liveTitle: liveWallpaper && /^0[12]-hanko/.test(backgroundName) && themeName.indexOf("hanko-") === 0
+
+  // This screen's own wallpaper, over Omarchy's global one (stills only). A
+  // portrait screen takes "<dir>/vertical/<name>-vertical.<ext>" when the theme
+  // ships it, like hanko.background does on the desktop.
+  readonly property bool screenIsVideo: /\.(mp4|webm|mkv|mov)$/i.test(screenBackground)
+  property string verticalMissing: ""
+  function verticalVariant(path) {
+    if (!path || path.indexOf("/vertical/") !== -1) return ""
+    var slash = path.lastIndexOf("/"), file = path.substring(slash + 1), dot = file.lastIndexOf(".")
+    if (slash < 0 || dot <= 0) return ""
+    return path.substring(0, slash) + "/vertical/" + file.substring(0, dot) + "-vertical" + file.substring(dot)
+  }
+  readonly property string verticalCandidate: vertical && !screenIsVideo ? verticalVariant(screenBackground) : ""
+  readonly property string shownBackground: verticalCandidate !== "" && verticalCandidate !== verticalMissing
+    ? verticalCandidate : screenBackground
+  Image {
+    id: ownWallpaper
+    anchors.fill: parent
+    readonly property bool wanted: !skin.liveTitle && !skin.screenIsVideo && skin.shownBackground !== ""
+      && skin.shownBackground !== skin.globalBackground
+    visible: wanted && status === Image.Ready
+    source: wanted ? "file://" + skin.shownBackground : ""
+    sourceSize: Qt.size(skin.width, skin.height)
+    fillMode: Image.PreserveAspectCrop
+    cache: false
+    onStatusChanged: if (status === Image.Error && skin.shownBackground === skin.verticalCandidate)
+      skin.verticalMissing = skin.verticalCandidate
+  }
 
   Rectangle {
     id: liveBg

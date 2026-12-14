@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2 — 2026-12-14
+- Écran de veille Hanko et « Stay awake » : depuis Omarchy 4.6, « Stay awake » et les vidéos du navigateur bloquent la veille par un canal que le widget `hanko.screensaver` ne voyait pas, si bien qu'il se lançait quand même (pendant une vidéo, ou avec « Stay awake » actif). Avant de s'afficher, il demande maintenant au service de veille d'Omarchy (`omarchy-shell idle status`) ; tant que la veille est bloquée, il redemande toutes les 15 s.
+- Écran de verrouillage : chaque écran montre son propre fond (`~/.local/state/hanko/backgrounds.json`, choisi avec `hanko fonds`) au lieu du fond global d'Omarchy, et l'écran vertical prend la version `vertical/` du fond, comme sur le bureau.
+
 ## 1.3.1 — 2026-12-13
 - Écran de démarrage sous Omarchy 4.6 (`hanko boot on`) : Omarchy a remplacé Plymouth par son propre écran, qui ne prend plus de logo en image (`omarchy-plymouth-set` n'existe plus, `hanko boot on` échouait). Les couleurs de la variante (fond, texte et logo noirs, erreurs crème) sont écrites par la commande d'Omarchy prévue pour ça, et réécrites après chaque changement de thème par un hook `theme-set` (`50-hanko-boot`). Le symbole Moozy est dessiné en vecteur à la place du logo Omarchy (`boot/logo-patch.sh`) ; un hook pacman (`89-hanko-boot.hook`) le remet après chaque mise à jour d'Omarchy, avant qu'Omarchy reconstruise l'image de démarrage. `hanko boot off` remet l'écran d'Omarchy ; `hanko doctor` affiche l'état.
 
